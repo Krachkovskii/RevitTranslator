@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using RevitTranslator.Abstractions.Contracts;
-using RevitTranslator.Revit.Core.Extensions;
 using RevitTranslator.Revit.Core.Models;
 using TranslationService.Models;
 using TranslationService.Utils;

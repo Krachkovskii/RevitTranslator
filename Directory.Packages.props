@@ -4,6 +4,27 @@
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+  <!-- Nice3point libraries: exact versions per Revit release -->
+  <PropertyGroup Condition="'$(RevitVersion)' == '2023'">
+    <RevitExtensionsVersion>2023.5.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2023.4.5</RevitToolkitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitVersion)' == '2024'">
+    <RevitExtensionsVersion>2024.3.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2024.3.5</RevitToolkitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitVersion)' == '2025'">
+    <RevitExtensionsVersion>2025.2.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2025.2.5</RevitToolkitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitVersion)' == '2026'">
+    <RevitExtensionsVersion>2026.1.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2026.1.5</RevitToolkitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitVersion)' == '2027'">
+    <RevitExtensionsVersion>2027.0.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2027.0.5</RevitToolkitVersion>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Build -->
     <PackageVersion Include="ILRepack" Version="2.0.44">
@@ -16,9 +37,9 @@
     <PackageVersion Include="WixSharp" Version="1.*" />
     <PackageVersion Include="WixSharp.wix.bin" Version="3.*" />
     <!-- Revit References -->
-    <PackageVersion Include="Nice3point.Revit.Build.Tasks" Version="3.*" />
-    <PackageVersion Include="Nice3point.Revit.Extensions" Version="$(RevitVersion).*" Condition="$(RevitVersion) != ''" />
-    <PackageVersion Include="Nice3point.Revit.Toolkit" Version="$(RevitVersion).*" Condition="$(RevitVersion) != ''" />
+    <PackageVersion Include="Nice3point.Revit.Build.Tasks" Version="3.0.1" />
+    <PackageVersion Include="Nice3point.Revit.Extensions" Version="$(RevitExtensionsVersion)" Condition="$(RevitVersion) != ''" />
+    <PackageVersion Include="Nice3point.Revit.Toolkit" Version="$(RevitToolkitVersion)" Condition="$(RevitVersion) != ''" />
     <PackageVersion Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*" Condition="$(RevitVersion) != ''" />
     <PackageVersion Include="Nice3point.Revit.Api.AdWindows" Version="$(RevitVersion).*" Condition="$(RevitVersion) != ''" />
     <PackageVersion Include="Nice3point.Revit.Api.UIFramework" Version="$(RevitVersion).*" Condition="$(RevitVersion) != ''" />
