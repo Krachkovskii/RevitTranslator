@@ -4,7 +4,6 @@ using System.ComponentModel.DataAnnotations;
 using Nice3point.Revit.Extensions.Runtime;
 using RevitTranslator.Abstractions.Models.Categories;
 using RevitTranslator.Common.Extensions;
-using RevitTranslator.Revit.Core.Extensions;
 using RevitTranslator.Revit.Core.Utils;
 using RevitTranslator.UI.Contracts;
 

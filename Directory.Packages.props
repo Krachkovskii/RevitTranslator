@@ -4,26 +4,26 @@
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
-  <!-- Nice3point libraries pinned per Revit version: newer releases add extension members that clash with ours -->
+  <!-- Nice3point libraries: exact versions per Revit release -->
   <PropertyGroup Condition="'$(RevitVersion)' == '2023'">
-    <RevitExtensionsVersion>2023.5.0</RevitExtensionsVersion>
-    <RevitToolkitVersion>2023.4.0</RevitToolkitVersion>
+    <RevitExtensionsVersion>2023.5.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2023.4.5</RevitToolkitVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RevitVersion)' == '2024'">
-    <RevitExtensionsVersion>2024.3.0</RevitExtensionsVersion>
-    <RevitToolkitVersion>2024.3.0</RevitToolkitVersion>
+    <RevitExtensionsVersion>2024.3.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2024.3.5</RevitToolkitVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RevitVersion)' == '2025'">
-    <RevitExtensionsVersion>2025.2.0</RevitExtensionsVersion>
-    <RevitToolkitVersion>2025.2.0</RevitToolkitVersion>
+    <RevitExtensionsVersion>2025.2.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2025.2.5</RevitToolkitVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RevitVersion)' == '2026'">
-    <RevitExtensionsVersion>2026.1.0</RevitExtensionsVersion>
-    <RevitToolkitVersion>2026.1.0</RevitToolkitVersion>
+    <RevitExtensionsVersion>2026.1.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2026.1.5</RevitToolkitVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RevitVersion)' == '2027'">
-    <RevitExtensionsVersion>2027.0.0</RevitExtensionsVersion>
-    <RevitToolkitVersion>2027.0.0</RevitToolkitVersion>
+    <RevitExtensionsVersion>2027.0.6</RevitExtensionsVersion>
+    <RevitToolkitVersion>2027.0.5</RevitToolkitVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Build -->

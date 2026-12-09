@@ -11,6 +11,7 @@
         <PackageReference Include="CommunityToolkit.Mvvm"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions"/>
         <PackageReference Include="PolySharp"/>
+        <PackageReference Include="Nice3point.Revit.Extensions"/>
         <!-- Revit-version-specific: consumers supply their own matching versions -->
         <PackageReference Include="Nice3point.Revit.Build.Tasks" PrivateAssets="all"/>
         <PackageReference Include="Nice3point.Revit.Api.RevitAPI" PrivateAssets="all"/>
