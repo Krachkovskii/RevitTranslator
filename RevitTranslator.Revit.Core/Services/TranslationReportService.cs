@@ -1,10 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Text;
-using RevitTranslator.Common.Contracts;
-using RevitTranslator.Revit.Core.Extensions;
+using RevitTranslator.Abstractions.Contracts;
 using RevitTranslator.Revit.Core.Models;
+using TranslationService.Models;
 using TranslationService.Utils;
 
 namespace RevitTranslator.Revit.Core.Services;
@@ -58,29 +57,46 @@ public class TranslationReportService : ITranslationReportService
             .Where(entity => entity.IllegalCharacter.HasValue)
             .ToList();
 
-        var documents = documentEntities.Select(group => group.Document).Distinct().ToList();
-        var documentCodeMap = documents.Count > 1
-            ? documents
-                .Select((doc, index) => (doc, code: GetDocumentCode(index)))
-                .ToDictionary(pair => pair.doc, pair => pair.code)
+        var rolledBackEntities = documentEntities
+            .SelectMany(group => group.TranslationEntities)
+            .Where(entity => entity.RollbackReason is not null)
+            .ToList();
+
+        // Family documents are closed by now: use what the groups kept, not the documents themselves.
+        var documentCodeMap = documentEntities.Count > 1
+            ? documentEntities
+                .Select((group, index) => (group, code: GetDocumentCode(index)))
+                .ToDictionary(pair => pair.group, pair => pair.code)
             : null;
+
+        var entityDocumentCodes = documentCodeMap?
+            .SelectMany(pair => pair.Key.TranslationEntities.Select(entity => (entity, code: pair.Value)))
+            .ToDictionary(pair => pair.entity, pair => pair.code);
 
         var sb = new StringBuilder();
 
-        AppendSessionInfo(sb, settings, updatedEntities, nonUpdatedEntities, documents, documentCodeMap);
+        AppendSessionInfo(sb, settings, updatedEntities, nonUpdatedEntities, rolledBackEntities, documentEntities, documentCodeMap);
         sb.AppendLine();
 
         if (nonUpdatedEntities.Count > 0)
         {
-            AppendTranslationTable(sb, nonUpdatedEntities, documentCodeMap,
+            AppendTranslationTable(sb, nonUpdatedEntities, entityDocumentCodes,
                 "✗ The following elements were translated but not updated in the model due to characters that cannot be used in user-set values:",
                 includeForbiddenCharacter: true);
             sb.AppendLine();
         }
 
+        if (rolledBackEntities.Count > 0)
+        {
+            AppendTranslationTable(sb, rolledBackEntities, entityDocumentCodes,
+                "✗ The following elements were translated but not updated in the model, because updating their document failed and was rolled back:",
+                includeRollbackReason: true);
+            sb.AppendLine();
+        }
+
         AppendTranslationTable(sb,
             updatedEntities,
-            documentCodeMap,
+            entityDocumentCodes,
             "✓ The following elements have been successfully translated and updated in model:");
 
         var path = SaveReport(sb.ToString());
@@ -96,11 +112,12 @@ public class TranslationReportService : ITranslationReportService
 
     private static void AppendSessionInfo(
         StringBuilder sb,
-        TranslationService.Models.DeeplSettingsDescriptor? settings,
+        DeeplSettingsDto? settings,
         List<TranslationEntity> updatedEntities,
         List<TranslationEntity> nonUpdatedEntities,
-        List<Document> documents,
-        Dictionary<Document, string>? documentCodeMap)
+        List<TranslationEntity> rolledBackEntities,
+        List<DocumentTranslationEntityGroup> documentGroups,
+        Dictionary<DocumentTranslationEntityGroup, string>? documentCodeMap)
     {
         var translationTime = DateTime.Now.ToString("yyyy.MM.dd HH:mm");
         var deeplPlan = settings?.IsPaidPlan != true ? "Free" : "Paid";
@@ -108,6 +125,7 @@ public class TranslationReportService : ITranslationReportService
         var targetLanguage = settings?.TargetLanguage?.VisibleName ?? "Unknown";
         var characterCount = updatedEntities
             .Concat(nonUpdatedEntities)
+            .Concat(rolledBackEntities)
             .GroupBy(entity => entity.OriginalText)
             .Sum(group => group.First().TranslatedText.Length);
 
@@ -122,9 +140,14 @@ public class TranslationReportService : ITranslationReportService
             sb.AppendLine($"Elements not updated in the model due to forbidden characters: {nonUpdatedEntities.Count}");
         }
 
+        if (rolledBackEntities.Count > 0)
+        {
+            sb.AppendLine($"Elements not updated in the model because their document update was rolled back: {rolledBackEntities.Count}");
+        }
+
         if (documentCodeMap is null)
         {
-            sb.AppendLine($"Document title: {GetDocumentDisplayName(documents[0])}");
+            sb.AppendLine($"Document title: {GetDocumentDisplayName(documentGroups[0])}");
         }
         else
         {
@@ -136,25 +159,36 @@ public class TranslationReportService : ITranslationReportService
         }
     }
 
-    private static string GetDocumentDisplayName(Document document)
+    private static string GetDocumentDisplayName(DocumentTranslationEntityGroup group)
     {
-        return document.IsFamilyDocument ? document.Title : document.Title + ".rvt";
+        return group.IsFamilyDocument ? group.DocumentTitle : group.DocumentTitle + ".rvt";
     }
 
     private static void AppendTranslationTable(
         StringBuilder sb,
         List<TranslationEntity> entities,
-        Dictionary<Document, string>? documentCodeMap,
+        Dictionary<TranslationEntity, string>? entityDocumentCodes,
         string sectionHeader,
-        bool includeForbiddenCharacter = false)
+        bool includeForbiddenCharacter = false,
+        bool includeRollbackReason = false)
     {
         sb.AppendLine(sectionHeader);
 
-        var header = documentCodeMap is null
+        var header = entityDocumentCodes is null
             ? "ElementId,Source text,Translated text"
             : "ElementId,Source text,Translated text,Document";
 
-        sb.AppendLine(includeForbiddenCharacter ? header + ",Forbidden character" : header);
+        if (includeForbiddenCharacter)
+        {
+            header += ",Forbidden character";
+        }
+
+        if (includeRollbackReason)
+        {
+            header += ",Reason";
+        }
+
+        sb.AppendLine(header);
         sb.AppendLine();
 
         foreach (var entity in entities)
@@ -170,14 +204,19 @@ public class TranslationReportService : ITranslationReportService
                 EscapeCsvValue(entity.TranslatedText)
             };
 
-            if (documentCodeMap is not null)
+            if (entityDocumentCodes is not null)
             {
-                columns.Add(documentCodeMap[entity.Document]);
+                columns.Add(entityDocumentCodes[entity]);
             }
 
             if (includeForbiddenCharacter)
             {
                 columns.Add(EscapeCsvValue(entity.IllegalCharacter?.ToString() ?? string.Empty));
+            }
+
+            if (includeRollbackReason)
+            {
+                columns.Add(EscapeCsvValue(entity.RollbackReason ?? string.Empty));
             }
 
             sb.AppendLine(string.Join(",", columns));

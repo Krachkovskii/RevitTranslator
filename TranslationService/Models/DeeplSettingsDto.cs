@@ -1,0 +1,10 @@
+namespace TranslationService.Models;
+
+public class DeeplSettingsDto
+{
+    public bool IsPaidPlan { get; set; }
+    public string DeeplApiKey { get; set; } = string.Empty;
+    public bool IsApiKeyEncrypted { get; set; } = true;
+    public LanguageDescriptor? SourceLanguage { get; set; }
+    public LanguageDescriptor? TargetLanguage { get; set; }
+}

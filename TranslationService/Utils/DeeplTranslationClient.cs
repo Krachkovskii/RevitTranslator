@@ -2,25 +2,26 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text.Json;
-using CommunityToolkit.Mvvm.Messaging;
-using RevitTranslator.Common.Messages;
+using RevitTranslator.Abstractions.Contracts;
+using TranslationService.Exceptions;
 using TranslationService.JsonProperties;
+using TranslationService.JsonProperties.DeepL;
 using TranslationService.Models;
 // ReSharper disable once RedundantUsingDirective
 using System.Net.Http;
 
 namespace TranslationService.Utils;
 
-public sealed class DeeplTranslationClient
+public sealed class DeeplTranslationClient : ITranslationClient
 {
     private readonly HttpClient _httpClient;
     private readonly SemaphoreSlim _semaphore = new(1, 5);
     private readonly TimeSpan _baseRetryDelay;
-    private readonly DeeplSettingsDescriptor? _settingsOverride;
+    private readonly DeeplSettingsDto? _settingsOverride;
     private readonly string? _translationUrlOverride;
     private readonly string? _usageUrlOverride;
 
-    private DeeplSettingsDescriptor? Settings => _settingsOverride ?? DeeplSettingsUtils.CurrentSettings;
+    private DeeplSettingsDto? Settings => _settingsOverride ?? DeeplSettingsUtils.CurrentSettings;
     private string TranslationUrl => _translationUrlOverride ?? DeeplSettingsUtils.TranslationUrl;
     private string UsageUrl => _usageUrlOverride ?? DeeplSettingsUtils.UsageUrl;
 
@@ -35,7 +36,7 @@ public sealed class DeeplTranslationClient
 
     internal DeeplTranslationClient(
         HttpClient httpClient,
-        DeeplSettingsDescriptor settings,
+        DeeplSettingsDto settings,
         string translationUrl,
         string usageUrl,
         TimeSpan baseRetryDelay)
@@ -246,13 +247,11 @@ public sealed class DeeplTranslationClient
         }
         catch (OperationCanceledException exception)
         {
-            StrongReferenceMessenger.Default.Send(new TokenCancellationRequestedMessage(exception.Message));
-            return null;
+            throw new FatalTranslationException(exception.Message);
         }
         catch (HttpRequestException ex) when (IsNetworkUnavailable(ex))
         {
-            StrongReferenceMessenger.Default.Send(new TokenCancellationRequestedMessage("Network error occurred. Please check your connection."));
-            return null;
+            throw new FatalTranslationException("Network error occurred. Please check your connection.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

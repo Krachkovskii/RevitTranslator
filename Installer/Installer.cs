@@ -8,7 +8,7 @@ public static class Installer
 {
     private const string ProjectName = "RevitTranslator";
     
-    private static readonly int[] VersionList = [23, 24, 25, 26];
+    private static readonly int[] VersionList = [23, 24, 25, 26, 27];
     private static readonly string MainDirectoryPath = GetMainDirectory();
 
     public static void Main()

@@ -5,8 +5,8 @@
         <OutputType>Library</OutputType>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <DeployRevitAddin>true</DeployRevitAddin>
-        <Configurations>Debug R23;Debug R24;Debug R25;Debug R26</Configurations>
-        <Configurations>$(Configurations);Release R23;Release R24;Release R25;Release R26</Configurations>
+        <Configurations>Debug R23;Debug R24;Debug R25;Debug R26;Debug R27</Configurations>
+        <Configurations>$(Configurations);Release R23;Release R24;Release R25;Release R26;Release R27</Configurations>
     </PropertyGroup>
 
     <PropertyGroup Condition="$(Configuration.Contains('Release R2'))">
@@ -47,6 +47,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\RevitTranslator.Common\RevitTranslator.Common.csproj" />
+      <ProjectReference Include="..\RevitTranslator.Revit.Core.Abstractions\RevitTranslator.Revit.Core.Abstractions.csproj" />
       <ProjectReference Include="..\RevitTranslator.Revit.Core\RevitTranslator.Revit.Core.csproj" />
       <ProjectReference Include="..\RevitTranslator.UI\RevitTranslator.UI.csproj" />
     </ItemGroup>

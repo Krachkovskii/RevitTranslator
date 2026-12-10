@@ -1,4 +1,4 @@
-using RevitTranslator.Common.Contracts;
+using RevitTranslator.Abstractions.Contracts;
 
 namespace RevitTranslator.UI.Demo.Utils;
 

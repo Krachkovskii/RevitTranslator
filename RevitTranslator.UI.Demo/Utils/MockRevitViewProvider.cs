@@ -1,7 +1,7 @@
 using Bogus;
 using JetBrains.Annotations;
-using RevitTranslator.Common.Contracts;
-using RevitTranslator.Common.Models.Views;
+using RevitTranslator.Abstractions.Contracts;
+using RevitTranslator.Abstractions.Models.Views;
 
 namespace RevitTranslator.UI.Demo.Utils;
 

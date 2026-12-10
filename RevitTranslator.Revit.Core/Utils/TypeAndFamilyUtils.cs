@@ -29,7 +29,7 @@ public static class TypeAndFamilyUtils
     /// </returns>
     public static Document GetFamilyDocument(Family family)
     {
-        return Context.ActiveDocument!.EditFamily(family);
+        return family.Document.EditFamily(family);
     }
 
     /// <summary>
@@ -37,29 +37,31 @@ public static class TypeAndFamilyUtils
     /// </summary>
     /// <param name="element"></param>
     /// <returns>
-    /// FamilyType for this element, null if not available.
+    /// ElementType for this element, null if not available.
     /// </returns>
-    private static ElementType GetElementType(Element element)
+    private static ElementType? GetElementType(Element element)
     {
-        return (ElementType)Context.ActiveDocument!.GetElement(element.GetTypeId());
+        return element.Document.GetElement(element.GetTypeId()) as ElementType;
     }
 
     /// <summary>
     /// Loads modified family document back to host document
     /// </summary>
     /// <param name="familyDoc"></param>
-    public static void LoadFamilyToActiveDocument(this Document familyDoc)
+    public static void LoadFamilyToActiveDocument(this Document familyDoc, Document hostDocument)
     {
         var loadOptions = new FamilyLoadOptions();
-        familyDoc.LoadFamily(Context.ActiveDocument, loadOptions);
+        familyDoc.LoadFamily(hostDocument, loadOptions);
     }
 
     public static HashSet<ElementType> GetUniqueTypes(this IEnumerable<Element> elements)
     {
-        var set = new HashSet<ElementType>();
+        var set = new HashSet<ElementType>(ElementIdentityComparer.Instance);
         foreach (var element in elements)
         {
             var elementType = GetElementType(element);
+            if (elementType is null) continue;
+
             set.Add(elementType);
         }
 
@@ -68,7 +70,7 @@ public static class TypeAndFamilyUtils
 
     public static HashSet<Family> GetUniqueFamilies(this IEnumerable<Element> elements)
     {
-        var set = new HashSet<Family>();
+        var set = new HashSet<Family>(ElementIdentityComparer.Instance);
 
         foreach (var element in elements)
         {

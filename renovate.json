@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Budapest",
+  "schedule": ["* 3 * * 1"],
+  "packageRules": [
+    {
+      "description": "Group all non-major updates into a single weekly PR",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "non-major dependencies"
+    },
+    {
+      "description": "Revit API packages are versioned per Revit release via $(RevitVersion)",
+      "matchPackageNames": [
+        "Nice3point.Revit.Extensions",
+        "Nice3point.Revit.Toolkit",
+        "Nice3point.Revit.Api.**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Keep runtime libraries on the major version matching the .NET 8 runtime Revit loads",
+      "matchPackageNames": ["Microsoft.Extensions.**", "System.**"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Packages published from this repository",
+      "matchPackageNames": ["RevitTranslator.Abstractions", "TranslationService"],
+      "enabled": false
+    }
+  ]
+}

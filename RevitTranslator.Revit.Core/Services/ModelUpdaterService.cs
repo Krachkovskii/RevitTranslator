@@ -1,3 +1,4 @@
+using RevitTranslator.Revit.Abstractions.Contracts;
 using RevitTranslator.Revit.Core.Contracts;
 using RevitTranslator.Revit.Core.Enums;
 using RevitTranslator.Revit.Core.Extensions;
@@ -6,7 +7,7 @@ using RevitTranslator.Revit.Core.Utils;
 
 namespace RevitTranslator.Revit.Core.Services;
 
-public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor)
+public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IRevitContextProvider contextProvider)
 {
     private TranslationEntity _currentEntity = null!;
 
@@ -14,31 +15,57 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor)
     {
         foreach (var group in documentGroups)
         {
-            UpdateDocument(group);
-            if (group.Document.IsFamilyDocument)
-            {
-                group.Document.LoadFamilyToActiveDocument();
-            }
+            var isUpdated = UpdateDocument(group);
+            // A family document that was rolled back is not loaded into the project, but it is still closed below.
+            if (!isUpdated || !group.IsFamilyDocument) continue;
+
+            group.Document.LoadFamilyToActiveDocument(contextProvider.ActiveDocument);
         }
 
-        var nonUpdatedEntitiesCount = documentGroups
+        var allEntities = documentGroups
             .SelectMany(group => group.TranslationEntities)
-            .Count(entity => entity.IllegalCharacter.HasValue);
+            .ToList();
 
-        var updatedInModelCount = documentGroups
-            .SelectMany(group => group.TranslationEntities)
-            .Count(entity => entity.UpdatedInModel);
+        var nonUpdatedEntitiesCount = allEntities.Count(entity => entity.IllegalCharacter.HasValue);
+        var updatedInModelCount = allEntities.Count(entity => entity.UpdatedInModel);
+        var rolledBackEntitiesCount = allEntities.Count(entity => entity.RollbackReason is not null);
 
         var updatedFamiliesCount = documentGroups
-            .Count(group => group.Document.IsFamilyDocument
+            .Count(group => group.IsFamilyDocument
                 && group.TranslationEntities.Any(entity => entity.UpdatedInModel));
 
-        progressMonitor.OnModelUpdated(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount);
+        CloseOpenedDocuments(documentGroups);
+
+        progressMonitor.OnModelUpdated(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount, rolledBackEntitiesCount);
     }
 
-    private void UpdateDocument(DocumentTranslationEntityGroup group)
+    /// <summary>
+    /// Closes, without saving, every document that was opened only to retrieve its text, e.g. family documents.
+    /// Call it instead of <see cref="Update"/> when the model is not going to be updated.
+    /// Documents that were already open are left open, and a document is closed only once.
+    /// </summary>
+    public void CloseOpenedDocuments(List<DocumentTranslationEntityGroup> documentGroups)
     {
-        var title = group.Document.IsFamilyDocument ? "Translate Family Document" : "Translate Document";
+        var openedDocuments = documentGroups
+            .Where(group => group.IsOpenedForTranslation)
+            .Select(group => group.Document);
+
+        foreach (var document in openedDocuments)
+        {
+            if (!document.IsValidObject) continue;
+
+            document.Close(false);
+        }
+    }
+
+    /// <summary>
+    /// Applies all entities of the group in one transaction.
+    /// If any of them fails, the whole document is rolled back and none of its entities count as updated.
+    /// </summary>
+    /// <returns>True if the transaction was committed.</returns>
+    private bool UpdateDocument(DocumentTranslationEntityGroup group)
+    {
+        var title = group.IsFamilyDocument ? "Translate Family Document" : "Translate Document";
         using var transaction = new Transaction(group.Document, title);
         transaction.Start();
 
@@ -50,11 +77,33 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor)
                 ProcessEntity();
             }
 
-            transaction.Commit();
+            var status = transaction.Commit();
+            if (status == TransactionStatus.Committed) return true;
+
+            MarkRolledBack(group, $"Revit did not commit the transaction (status: {status}).");
+            return false;
         }
-        catch
+        catch (Exception exception)
         {
-            transaction.RollBack();
+            if (transaction.GetStatus() == TransactionStatus.Started)
+            {
+                transaction.RollBack();
+            }
+
+            MarkRolledBack(group, exception.Message);
+            return false;
+        }
+    }
+
+    private static void MarkRolledBack(DocumentTranslationEntityGroup group, string reason)
+    {
+        var rolledBackEntities = group.TranslationEntities
+            .Where(entity => entity.IsTranslated() && !entity.IllegalCharacter.HasValue);
+
+        foreach (var entity in rolledBackEntities)
+        {
+            entity.UpdatedInModel = false;
+            entity.RollbackReason = reason;
         }
     }
 

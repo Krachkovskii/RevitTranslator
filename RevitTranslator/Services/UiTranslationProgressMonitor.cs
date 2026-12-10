@@ -32,9 +32,10 @@ public class UiTranslationProgressMonitor(ProgressWindow progressWindow) : ITran
         StrongReferenceMessenger.Default.Send(new TranslationFinishedMessage(wasCancelled));
     }
 
-    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount)
+    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount, int rolledBackEntitiesCount)
     {
-        StrongReferenceMessenger.Default.Send(new ModelUpdatedMessage(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount));
+        StrongReferenceMessenger.Default.Send(new ModelUpdatedMessage(
+            nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount, rolledBackEntitiesCount));
     }
 
     public Task<bool> ShouldUpdateAfterCancellationAsync()
