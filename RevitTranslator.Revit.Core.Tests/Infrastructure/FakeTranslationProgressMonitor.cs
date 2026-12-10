@@ -6,6 +6,8 @@ public sealed class FakeTranslationProgressMonitor : ITranslationProgressMonitor
 {
     public (int NonUpdated, int Updated, int UpdatedFamilies)? ModelUpdatedReport { get; private set; }
 
+    public int? RolledBackEntitiesCount { get; private set; }
+
     public void Initialize()
     {
     }
@@ -22,9 +24,10 @@ public sealed class FakeTranslationProgressMonitor : ITranslationProgressMonitor
     {
     }
 
-    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount)
+    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount, int rolledBackEntitiesCount)
     {
         ModelUpdatedReport = (nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount);
+        RolledBackEntitiesCount = rolledBackEntitiesCount;
     }
 
     public Task<bool> ShouldUpdateAfterCancellationAsync() => Task.FromResult(true);

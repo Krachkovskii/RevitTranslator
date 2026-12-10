@@ -173,10 +173,23 @@ public partial class ProgressWindowViewModel : ObservableObject,
                 ? $"Updated {message.UpdatedInModelCount} {elementSuffix} in model and {message.UpdatedFamiliesCount} {(message.UpdatedFamiliesCount == 1 ? "family" : "families")}"
                 : $"Updated {message.UpdatedInModelCount} {elementSuffix} in model";
 
-            if (message.NonUpdatedEntitiesCount == 0) return;
+            if (message.NonUpdatedEntitiesCount == 0 && message.RolledBackEntitiesCount == 0) return;
 
-            var nameSuffix = message.NonUpdatedEntitiesCount == 1 ? "name was" : "names were";
-            IllegalCharacterWarning = $"{message.NonUpdatedEntitiesCount} element {nameSuffix} translated, but not updated due to forbidden characters.\nSee report for details.";
+            var warnings = new List<string>();
+            if (message.NonUpdatedEntitiesCount > 0)
+            {
+                var nameSuffix = message.NonUpdatedEntitiesCount == 1 ? "name was" : "names were";
+                warnings.Add($"{message.NonUpdatedEntitiesCount} element {nameSuffix} translated, but not updated due to forbidden characters.");
+            }
+
+            if (message.RolledBackEntitiesCount > 0)
+            {
+                var translationSuffix = message.RolledBackEntitiesCount == 1 ? "translation was" : "translations were";
+                warnings.Add($"{message.RolledBackEntitiesCount} {translationSuffix} not applied because updating their document failed and was rolled back.");
+            }
+
+            warnings.Add("See report for details.");
+            IllegalCharacterWarning = string.Join("\n", warnings);
         });
     }
 

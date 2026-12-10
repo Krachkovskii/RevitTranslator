@@ -63,7 +63,6 @@ public sealed class UpdateGuardTests : SampleModelTest
     }
 
     [Test]
-    [Skip("TODO: known bug, #72 - entities stay UpdatedInModel after ModelUpdaterService rolls the document back")]
     public async Task Update_FailingEntity_NoEntityReportsUpdated()
     {
         var (note, failingNameEntity) = PrepareFailingUpdate();
@@ -72,6 +71,42 @@ public sealed class UpdateGuardTests : SampleModelTest
 
         await Assert.That(note.Entity.UpdatedInModel).IsFalse();
         await Assert.That(failingNameEntity.UpdatedInModel).IsFalse();
+    }
+
+    [Test]
+    public async Task Update_FailingEntity_ReportsRolledBackEntities()
+    {
+        var (note, failingNameEntity) = PrepareFailingUpdate();
+
+        var monitor = UpdateModel(ProjectGroup([note.Entity, failingNameEntity]));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(monitor.ModelUpdatedReport).IsEqualTo((0, 0, 0));
+            await Assert.That(monitor.RolledBackEntitiesCount).IsEqualTo(2);
+            await Assert.That(note.Entity.RollbackReason).IsNotNull();
+            await Assert.That(failingNameEntity.RollbackReason).IsNotNull();
+        }
+    }
+
+    [Test]
+    public async Task Update_FailingDocument_DoesNotAffectOtherDocuments()
+    {
+        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
+        var familyGroup = new FamilyTextRetriever(family).EntityGroup!;
+        FakeTranslation.TranslateAll([familyGroup]);
+        var (note, failingNameEntity) = PrepareFailingUpdate();
+
+        var monitor = UpdateModel(ProjectGroup([note.Entity, failingNameEntity]), familyGroup);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(familyGroup.TranslationEntities.All(entity => entity.UpdatedInModel)).IsTrue();
+            await Assert.That(familyGroup.TranslationEntities.All(entity => entity.RollbackReason is null)).IsTrue();
+            await Assert.That(monitor.ModelUpdatedReport)
+                .IsEqualTo((0, SampleElements.TaggedFamilyTextCount, 1));
+            await Assert.That(monitor.RolledBackEntitiesCount).IsEqualTo(2);
+        }
     }
 
     /// <summary>

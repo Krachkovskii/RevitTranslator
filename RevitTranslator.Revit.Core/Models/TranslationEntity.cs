@@ -58,4 +58,10 @@ public sealed class TranslationEntity
     /// The illegal character that prevented the entity from being updated in the model, if any.
     /// </summary>
     public char? IllegalCharacter { get; set; }
+
+    /// <summary>
+    /// Why the update of this entity's document was rolled back, if it was.
+    /// Set on every translated entity of that document, not only on the one that failed.
+    /// </summary>
+    public string? RollbackReason { get; set; }
 }
