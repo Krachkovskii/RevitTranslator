@@ -11,12 +11,19 @@ public class FamilyTextRetriever : BaseElementTextRetriever
     ];
 
     private readonly Document _familyDoc = null!;
+    private readonly bool _isFamilyDocOpenedHere;
 
     public FamilyTextRetriever(Family family)
     {
         if (!family.IsEditable) return;
 
+        // EditFamily returns the family document if it is already open, e.g. in the editor:
+        // only a document that this retriever opened may be closed again.
+        var application = family.Document.Application;
+        var openDocumentCount = application.Documents.Size;
         _familyDoc = TypeAndFamilyUtils.GetFamilyDocument(family);
+        _isFamilyDocOpenedHere = application.Documents.Size > openDocumentCount;
+
         Process(family);
     }
 
@@ -31,15 +38,26 @@ public class FamilyTextRetriever : BaseElementTextRetriever
 
         var elements = RetrieveFamilyElements();
         // family with no elements to process doesn't to be processed any further
-        if (elements.Count == 0) return;
+        if (elements.Count == 0)
+        {
+            CloseFamilyDocIfOpenedHere();
+            return;
+        }
 
-        EntityGroup = new DocumentTranslationEntityGroup(_familyDoc);
+        EntityGroup = new DocumentTranslationEntityGroup(_familyDoc, _isFamilyDocOpenedHere);
         foreach (var element in elements)
         {
             ProcessFamilyElement(element);
         }
 
         AddUnitsToGroup();
+    }
+
+    private void CloseFamilyDocIfOpenedHere()
+    {
+        if (!_isFamilyDocOpenedHere) return;
+
+        _familyDoc.Close(false);
     }
 
     private List<Element> RetrieveFamilyElements()

@@ -40,6 +40,10 @@ public class TranslationManager(
             await UpdateRevitModelAsync();
             reportService.CreateReport(_documentEntities);
         }
+        else
+        {
+            await CloseOpenedDocumentsAsync();
+        }
 
         StrongReferenceMessenger.Default.UnregisterAll(this);
     }
@@ -83,6 +87,9 @@ public class TranslationManager(
 
     private Task UpdateRevitModelAsync() =>
         handler.RaiseAsync(() => modelUpdaterService.Update(_documentEntities!));
+
+    private Task CloseOpenedDocumentsAsync() =>
+        handler.RaiseAsync(() => modelUpdaterService.CloseOpenedDocuments(_documentEntities!));
 
     public void Receive(TokenCancellationRequestedMessage message) => _cts.Cancel();
 }

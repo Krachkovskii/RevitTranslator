@@ -1,5 +1,6 @@
 using RevitTranslator.Revit.Core.ElementTextRetrievers;
 using RevitTranslator.Revit.Core.Models;
+using RevitTranslator.Revit.Core.Services;
 using RevitTranslator.Revit.Core.Tests.Infrastructure;
 
 namespace RevitTranslator.Revit.Core.Tests;
@@ -89,7 +90,6 @@ public sealed class FamilyTests : SampleModelTest
     }
 
     [Test]
-    [Skip("TODO: known bug, #71 - ModelUpdaterService never closes family documents opened by FamilyTextRetriever")]
     public async Task Update_FamilyText_FamilyDocumentIsClosed()
     {
         var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
@@ -99,6 +99,73 @@ public sealed class FamilyTests : SampleModelTest
         UpdateModel(group);
 
         await Assert.That(group.Document.IsValidObject).IsFalse();
+    }
+
+    [Test]
+    public async Task Retrieve_FamilyWithoutText_ClosesFamilyDocument()
+    {
+        var family = (Family)Document.GetElement(SampleElements.FamilyWithoutText);
+        var openDocumentCount = Application.Documents.Size;
+
+        _ = new FamilyTextRetriever(family);
+
+        await Assert.That(Application.Documents.Size).IsEqualTo(openDocumentCount);
+    }
+
+    [Test]
+    public async Task Update_FailingFamilyDocument_IsClosed()
+    {
+        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
+        var group = new FamilyTextRetriever(family).EntityGroup!;
+        FakeTranslation.TranslateAll([group]);
+        group.TranslationEntities.Add(CreateEntityOutsideFamilyDocument());
+
+        UpdateModel(group);
+
+        await Assert.That(group.TranslationEntities.Any(entity => entity.RollbackReason is not null)).IsTrue();
+        await Assert.That(group.Document.IsValidObject).IsFalse();
+    }
+
+    [Test]
+    public async Task Update_FamilyDocumentOpenBeforeRetrieval_IsNotClosed()
+    {
+        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
+        var openFamilyDocument = Document.EditFamily(family);
+        var group = new FamilyTextRetriever(family).EntityGroup!;
+        FakeTranslation.TranslateAll([group]);
+
+        UpdateModel(group);
+
+        await Assert.That(group.Document.Equals(openFamilyDocument)).IsTrue();
+        await Assert.That(openFamilyDocument.IsValidObject).IsTrue();
+    }
+
+    [Test]
+    public async Task CloseOpenedDocuments_WithoutUpdate_ClosesFamilyDocument()
+    {
+        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
+        var group = new FamilyTextRetriever(family).EntityGroup!;
+        var updater = new ModelUpdaterService(new FakeTranslationProgressMonitor(), new FakeRevitContextProvider(Document));
+
+        updater.CloseOpenedDocuments([group]);
+
+        await Assert.That(group.Document.IsValidObject).IsFalse();
+    }
+
+    [Test]
+    public async Task Update_FamilyRetrievedThroughSeveralInstances_AllFamilyDocumentsAreClosed()
+    {
+        // Instances of one type reach the same family more than once (#74): its document must still be closed once.
+        var instanceA = Document.GetElement(SampleElements.SameTypeInstanceA);
+        var instanceB = Document.GetElement(SampleElements.SameTypeInstanceB);
+        var openDocumentCount = Application.Documents.Size;
+        var groups = RetrieveAll(instanceA, instanceB);
+        FakeTranslation.TranslateAll(groups);
+
+        UpdateModel(groups.ToArray());
+
+        await Assert.That(groups.Any(group => group.IsFamilyDocument)).IsTrue();
+        await Assert.That(Application.Documents.Size).IsEqualTo(openDocumentCount);
     }
 
     /// <summary>

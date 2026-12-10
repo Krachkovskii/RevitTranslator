@@ -106,6 +106,8 @@ public class MultiElementTextRetriever(IRevitContextProvider contextProvider) : 
         var existingGroup = _unitGroups.FirstOrDefault(group => group.Document.Equals(retriever.EntityGroup.Document));
         if (existingGroup is not null)
         {
+            // The same family document can be retrieved more than once: it must be closed if any retrieval opened it.
+            existingGroup.IsOpenedForTranslation |= retriever.EntityGroup.IsOpenedForTranslation;
             foreach (var entity in retriever.EntityGroup.TranslationEntities)
             {
                 existingGroup.TranslationEntities.Add(entity);
