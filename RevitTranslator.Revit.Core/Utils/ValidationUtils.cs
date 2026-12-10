@@ -20,7 +20,7 @@ public static class ValidationUtils
     /// </returns>
     public static bool HasText(this string input)
     {
-        return !(string.IsNullOrWhiteSpace(input) || NumberOnlyRegex.IsMatch(input));
+        return !(string.IsNullOrWhiteSpace(input) || NumberOnlyRegex.IsMatch(input.Trim()));
     }
 
     /// <summary>
