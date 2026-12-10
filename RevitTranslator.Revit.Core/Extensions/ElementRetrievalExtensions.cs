@@ -1,3 +1,4 @@
+using RevitTranslator.Revit.Core.Utils;
 
 namespace RevitTranslator.Revit.Core.Extensions;
 
@@ -17,6 +18,6 @@ public static class ElementRetrievalExtensions
         return tags
             .SelectMany(tag => tag.GetTaggedLocalElements())
             .Where(element => element is not null)
-            .ToHashSet();
+            .ToHashSet(ElementIdentityComparer.Instance);
     }
 }

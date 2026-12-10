@@ -27,4 +27,23 @@ public static class TranslationEntityQueries
     {
         return groups.SelectMany(group => group.TranslationEntities).ToList();
     }
+
+    /// <summary>
+    /// Gets the keys of entities that target the same text of the same element in the same document more than once.
+    /// </summary>
+    public static List<string> FindDuplicates(this IEnumerable<DocumentTranslationEntityGroup> groups)
+    {
+        return groups
+            .SelectMany(group => group.TranslationEntities.Select(entity => $"{group.Document.Title}|{GetTargetKey(entity)}"))
+            .GroupBy(key => key)
+            .Where(keyGroup => keyGroup.Count() > 1)
+            .Select(keyGroup => keyGroup.Key)
+            .ToList();
+    }
+
+    private static string GetTargetKey(TranslationEntity entity)
+    {
+        var fieldIndex = entity.Element is ScheduleField field ? field.FieldIndex : -1;
+        return $"{entity.ElementId}|{entity.ParentElementId}|{entity.TranslationDetails}|{fieldIndex}|{entity.ScheduleCellCoordinates}";
+    }
 }

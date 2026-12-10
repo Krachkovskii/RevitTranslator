@@ -37,11 +37,11 @@ public static class TypeAndFamilyUtils
     /// </summary>
     /// <param name="element"></param>
     /// <returns>
-    /// FamilyType for this element, null if not available.
+    /// ElementType for this element, null if not available.
     /// </returns>
-    private static ElementType GetElementType(Element element)
+    private static ElementType? GetElementType(Element element)
     {
-        return (ElementType)element.Document.GetElement(element.GetTypeId());
+        return element.Document.GetElement(element.GetTypeId()) as ElementType;
     }
 
     /// <summary>
@@ -56,10 +56,12 @@ public static class TypeAndFamilyUtils
 
     public static HashSet<ElementType> GetUniqueTypes(this IEnumerable<Element> elements)
     {
-        var set = new HashSet<ElementType>();
+        var set = new HashSet<ElementType>(ElementIdentityComparer.Instance);
         foreach (var element in elements)
         {
             var elementType = GetElementType(element);
+            if (elementType is null) continue;
+
             set.Add(elementType);
         }
 
@@ -68,7 +70,7 @@ public static class TypeAndFamilyUtils
 
     public static HashSet<Family> GetUniqueFamilies(this IEnumerable<Element> elements)
     {
-        var set = new HashSet<Family>();
+        var set = new HashSet<Family>(ElementIdentityComparer.Instance);
 
         foreach (var element in elements)
         {
