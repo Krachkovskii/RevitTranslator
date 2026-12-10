@@ -29,8 +29,8 @@ jobs:
           $version = "${{ github.ref_name }}" -replace '^v', ''
           echo "VERSION=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Restore
-        run: dotnet restore
+      - name: Restore tests
+        run: dotnet restore RevitTranslator.Tests/RevitTranslator.Tests.csproj
 
       - name: Run tests
         run: dotnet test RevitTranslator.Tests/RevitTranslator.Tests.csproj --no-restore
