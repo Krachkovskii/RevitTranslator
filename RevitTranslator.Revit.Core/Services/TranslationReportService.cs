@@ -57,6 +57,11 @@ public class TranslationReportService : ITranslationReportService
             .Where(entity => entity.IllegalCharacter.HasValue)
             .ToList();
 
+        var rolledBackEntities = documentEntities
+            .SelectMany(group => group.TranslationEntities)
+            .Where(entity => entity.RollbackReason is not null)
+            .ToList();
+
         var documents = documentEntities.Select(group => group.Document).Distinct().ToList();
         var documentCodeMap = documents.Count > 1
             ? documents
@@ -66,7 +71,7 @@ public class TranslationReportService : ITranslationReportService
 
         var sb = new StringBuilder();
 
-        AppendSessionInfo(sb, settings, updatedEntities, nonUpdatedEntities, documents, documentCodeMap);
+        AppendSessionInfo(sb, settings, updatedEntities, nonUpdatedEntities, rolledBackEntities, documents, documentCodeMap);
         sb.AppendLine();
 
         if (nonUpdatedEntities.Count > 0)
@@ -74,6 +79,14 @@ public class TranslationReportService : ITranslationReportService
             AppendTranslationTable(sb, nonUpdatedEntities, documentCodeMap,
                 "✗ The following elements were translated but not updated in the model due to characters that cannot be used in user-set values:",
                 includeForbiddenCharacter: true);
+            sb.AppendLine();
+        }
+
+        if (rolledBackEntities.Count > 0)
+        {
+            AppendTranslationTable(sb, rolledBackEntities, documentCodeMap,
+                "✗ The following elements were translated but not updated in the model, because updating their document failed and was rolled back:",
+                includeRollbackReason: true);
             sb.AppendLine();
         }
 
@@ -98,6 +111,7 @@ public class TranslationReportService : ITranslationReportService
         DeeplSettingsDto? settings,
         List<TranslationEntity> updatedEntities,
         List<TranslationEntity> nonUpdatedEntities,
+        List<TranslationEntity> rolledBackEntities,
         List<Document> documents,
         Dictionary<Document, string>? documentCodeMap)
     {
@@ -107,6 +121,7 @@ public class TranslationReportService : ITranslationReportService
         var targetLanguage = settings?.TargetLanguage?.VisibleName ?? "Unknown";
         var characterCount = updatedEntities
             .Concat(nonUpdatedEntities)
+            .Concat(rolledBackEntities)
             .GroupBy(entity => entity.OriginalText)
             .Sum(group => group.First().TranslatedText.Length);
 
@@ -119,6 +134,11 @@ public class TranslationReportService : ITranslationReportService
         if (nonUpdatedEntities.Count > 0)
         {
             sb.AppendLine($"Elements not updated in the model due to forbidden characters: {nonUpdatedEntities.Count}");
+        }
+
+        if (rolledBackEntities.Count > 0)
+        {
+            sb.AppendLine($"Elements not updated in the model because their document update was rolled back: {rolledBackEntities.Count}");
         }
 
         if (documentCodeMap is null)
@@ -145,7 +165,8 @@ public class TranslationReportService : ITranslationReportService
         List<TranslationEntity> entities,
         Dictionary<Document, string>? documentCodeMap,
         string sectionHeader,
-        bool includeForbiddenCharacter = false)
+        bool includeForbiddenCharacter = false,
+        bool includeRollbackReason = false)
     {
         sb.AppendLine(sectionHeader);
 
@@ -153,7 +174,17 @@ public class TranslationReportService : ITranslationReportService
             ? "ElementId,Source text,Translated text"
             : "ElementId,Source text,Translated text,Document";
 
-        sb.AppendLine(includeForbiddenCharacter ? header + ",Forbidden character" : header);
+        if (includeForbiddenCharacter)
+        {
+            header += ",Forbidden character";
+        }
+
+        if (includeRollbackReason)
+        {
+            header += ",Reason";
+        }
+
+        sb.AppendLine(header);
         sb.AppendLine();
 
         foreach (var entity in entities)
@@ -177,6 +208,11 @@ public class TranslationReportService : ITranslationReportService
             if (includeForbiddenCharacter)
             {
                 columns.Add(EscapeCsvValue(entity.IllegalCharacter?.ToString() ?? string.Empty));
+            }
+
+            if (includeRollbackReason)
+            {
+                columns.Add(EscapeCsvValue(entity.RollbackReason ?? string.Empty));
             }
 
             sb.AppendLine(string.Join(",", columns));

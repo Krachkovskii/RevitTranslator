@@ -26,11 +26,13 @@ public class ConsoleTranslationProgressMonitor : ITranslationProgressMonitor
             : "[Translation] Translation finished.");
     }
 
-    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount)
+    public void OnModelUpdated(int nonUpdatedEntitiesCount, int updatedInModelCount, int updatedFamiliesCount, int rolledBackEntitiesCount)
     {
         Console.WriteLine("[Translation] Model updated successfully.");
         if (nonUpdatedEntitiesCount > 0)
             Console.WriteLine($"[Translation] {nonUpdatedEntitiesCount} element name(s) were not updated due to forbidden characters.");
+        if (rolledBackEntitiesCount > 0)
+            Console.WriteLine($"[Translation] {rolledBackEntitiesCount} translation(s) were not applied because their document update failed and was rolled back.");
     }
 
     public Task<bool> ShouldUpdateAfterCancellationAsync()

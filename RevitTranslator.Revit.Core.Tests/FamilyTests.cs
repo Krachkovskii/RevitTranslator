@@ -1,4 +1,5 @@
 using RevitTranslator.Revit.Core.ElementTextRetrievers;
+using RevitTranslator.Revit.Core.Models;
 using RevitTranslator.Revit.Core.Tests.Infrastructure;
 
 namespace RevitTranslator.Revit.Core.Tests;
@@ -64,6 +65,30 @@ public sealed class FamilyTests : SampleModelTest
     }
 
     [Test]
+    public async Task Update_FailingFamilyDocument_IsNotLoadedIntoProject()
+    {
+        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
+        var group = new FamilyTextRetriever(family).EntityGroup!;
+        FakeTranslation.TranslateAll([group]);
+        group.TranslationEntities.Add(CreateEntityOutsideFamilyDocument());
+        var projectChanges = new ProjectChangeCounter(Document);
+
+        var monitor = UpdateModel(group);
+
+        projectChanges.Dispose();
+        using (Assert.Multiple())
+        {
+            // The project stays untouched. Revit treats loading an unchanged family as a no-op,
+            // so this guards the outcome rather than proving the load was skipped.
+            await Assert.That(projectChanges.Count).IsEqualTo(0);
+            await Assert.That(group.TranslationEntities.Any(entity => entity.UpdatedInModel)).IsFalse();
+            await Assert.That(group.TranslationEntities.All(entity => entity.RollbackReason is not null)).IsTrue();
+            await Assert.That(monitor.ModelUpdatedReport).IsEqualTo((0, 0, 0));
+            await Assert.That(monitor.RolledBackEntitiesCount).IsEqualTo(group.TranslationEntities.Count);
+        }
+    }
+
+    [Test]
     [Skip("TODO: known bug, #71 - ModelUpdaterService never closes family documents opened by FamilyTextRetriever")]
     public async Task Update_FamilyText_FamilyDocumentIsClosed()
     {
@@ -74,5 +99,17 @@ public sealed class FamilyTests : SampleModelTest
         UpdateModel(group);
 
         await Assert.That(group.Document.IsValidObject).IsFalse();
+    }
+
+    /// <summary>
+    /// An entity of the project's text note: writing it while only the family document has an open
+    /// transaction throws, which makes the family document update fail.
+    /// </summary>
+    private TranslationEntity CreateEntityOutsideFamilyDocument()
+    {
+        var note = (TextNote)Document.GetElement(SampleElements.TextNote);
+        var entity = new TextElementTextRetriever(note).ElementTranslationUnits[0];
+        entity.TranslatedText = FakeTranslation.Translate(entity.OriginalText);
+        return entity;
     }
 }

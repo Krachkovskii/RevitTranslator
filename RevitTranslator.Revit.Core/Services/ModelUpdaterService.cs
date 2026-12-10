@@ -15,29 +15,33 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
     {
         foreach (var group in documentGroups)
         {
-            UpdateDocument(group);
-            if (group.Document.IsFamilyDocument)
-            {
-                group.Document.LoadFamilyToActiveDocument(contextProvider.ActiveDocument);
-            }
+            var isUpdated = UpdateDocument(group);
+            if (!isUpdated || !group.Document.IsFamilyDocument) continue;
+
+            group.Document.LoadFamilyToActiveDocument(contextProvider.ActiveDocument);
         }
 
-        var nonUpdatedEntitiesCount = documentGroups
+        var allEntities = documentGroups
             .SelectMany(group => group.TranslationEntities)
-            .Count(entity => entity.IllegalCharacter.HasValue);
+            .ToList();
 
-        var updatedInModelCount = documentGroups
-            .SelectMany(group => group.TranslationEntities)
-            .Count(entity => entity.UpdatedInModel);
+        var nonUpdatedEntitiesCount = allEntities.Count(entity => entity.IllegalCharacter.HasValue);
+        var updatedInModelCount = allEntities.Count(entity => entity.UpdatedInModel);
+        var rolledBackEntitiesCount = allEntities.Count(entity => entity.RollbackReason is not null);
 
         var updatedFamiliesCount = documentGroups
             .Count(group => group.Document.IsFamilyDocument
                 && group.TranslationEntities.Any(entity => entity.UpdatedInModel));
 
-        progressMonitor.OnModelUpdated(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount);
+        progressMonitor.OnModelUpdated(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount, rolledBackEntitiesCount);
     }
 
-    private void UpdateDocument(DocumentTranslationEntityGroup group)
+    /// <summary>
+    /// Applies all entities of the group in one transaction.
+    /// If any of them fails, the whole document is rolled back and none of its entities count as updated.
+    /// </summary>
+    /// <returns>True if the transaction was committed.</returns>
+    private bool UpdateDocument(DocumentTranslationEntityGroup group)
     {
         var title = group.Document.IsFamilyDocument ? "Translate Family Document" : "Translate Document";
         using var transaction = new Transaction(group.Document, title);
@@ -51,11 +55,33 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
                 ProcessEntity();
             }
 
-            transaction.Commit();
+            var status = transaction.Commit();
+            if (status == TransactionStatus.Committed) return true;
+
+            MarkRolledBack(group, $"Revit did not commit the transaction (status: {status}).");
+            return false;
         }
-        catch
+        catch (Exception exception)
         {
-            transaction.RollBack();
+            if (transaction.GetStatus() == TransactionStatus.Started)
+            {
+                transaction.RollBack();
+            }
+
+            MarkRolledBack(group, exception.Message);
+            return false;
+        }
+    }
+
+    private static void MarkRolledBack(DocumentTranslationEntityGroup group, string reason)
+    {
+        var rolledBackEntities = group.TranslationEntities
+            .Where(entity => entity.IsTranslated() && !entity.IllegalCharacter.HasValue);
+
+        foreach (var entity in rolledBackEntities)
+        {
+            entity.UpdatedInModel = false;
+            entity.RollbackReason = reason;
         }
     }
 
