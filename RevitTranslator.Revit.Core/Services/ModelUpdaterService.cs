@@ -16,7 +16,8 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
         foreach (var group in documentGroups)
         {
             var isUpdated = UpdateDocument(group);
-            if (!isUpdated || !group.Document.IsFamilyDocument) continue;
+            // A family document that was rolled back is not loaded into the project, but it is still closed below.
+            if (!isUpdated || !group.IsFamilyDocument) continue;
 
             group.Document.LoadFamilyToActiveDocument(contextProvider.ActiveDocument);
         }
@@ -30,10 +31,31 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
         var rolledBackEntitiesCount = allEntities.Count(entity => entity.RollbackReason is not null);
 
         var updatedFamiliesCount = documentGroups
-            .Count(group => group.Document.IsFamilyDocument
+            .Count(group => group.IsFamilyDocument
                 && group.TranslationEntities.Any(entity => entity.UpdatedInModel));
 
+        CloseOpenedDocuments(documentGroups);
+
         progressMonitor.OnModelUpdated(nonUpdatedEntitiesCount, updatedInModelCount, updatedFamiliesCount, rolledBackEntitiesCount);
+    }
+
+    /// <summary>
+    /// Closes, without saving, every document that was opened only to retrieve its text, e.g. family documents.
+    /// Call it instead of <see cref="Update"/> when the model is not going to be updated.
+    /// Documents that were already open are left open, and a document is closed only once.
+    /// </summary>
+    public void CloseOpenedDocuments(List<DocumentTranslationEntityGroup> documentGroups)
+    {
+        var openedDocuments = documentGroups
+            .Where(group => group.IsOpenedForTranslation)
+            .Select(group => group.Document);
+
+        foreach (var document in openedDocuments)
+        {
+            if (!document.IsValidObject) continue;
+
+            document.Close(false);
+        }
     }
 
     /// <summary>
@@ -43,7 +65,7 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
     /// <returns>True if the transaction was committed.</returns>
     private bool UpdateDocument(DocumentTranslationEntityGroup group)
     {
-        var title = group.Document.IsFamilyDocument ? "Translate Family Document" : "Translate Document";
+        var title = group.IsFamilyDocument ? "Translate Family Document" : "Translate Document";
         using var transaction = new Transaction(group.Document, title);
         transaction.Start();
 
