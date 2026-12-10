@@ -37,7 +37,6 @@ public sealed class TextElementTests : SampleModelTest
     }
 
     [Test]
-    [Skip("TODO: known bug, #75 - Revit appends '\\r' to TextNote.Text, so ValidationUtils.HasText does not reject digit-only notes")]
     public async Task Retrieve_DigitOnlyTextNote_ReturnsNothing()
     {
         var note = (TextNote)Document.GetElement(SampleElements.TextNote);

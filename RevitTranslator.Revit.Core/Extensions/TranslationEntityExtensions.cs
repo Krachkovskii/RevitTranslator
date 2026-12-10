@@ -6,7 +6,7 @@ namespace RevitTranslator.Revit.Core.Extensions;
 
 public static class TranslationEntityExtensions
 {
-    public static bool HasText(this TranslationEntity entity) => !string.IsNullOrWhiteSpace(entity.OriginalText);
+    public static bool HasText(this TranslationEntity entity) => entity.OriginalText.HasText();
 
     public static bool IsTranslated(this TranslationEntity entity) => 
         !string.IsNullOrWhiteSpace(entity.TranslatedText) 
