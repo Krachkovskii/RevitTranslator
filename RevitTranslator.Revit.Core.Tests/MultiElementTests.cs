@@ -131,7 +131,6 @@ public sealed class MultiElementTests : SampleModelTest
     }
 
     [Test]
-    [Skip("TODO: known bug, #73 - a schedule selected together with its ScheduleSheetInstance yields duplicate entities")]
     public async Task CreateEntities_ScheduleAndItsSheetInstance_NoDuplicateHeadings()
     {
         var schedule = (ViewSchedule)Document.GetElement(SampleElements.Schedule);
@@ -141,6 +140,44 @@ public sealed class MultiElementTests : SampleModelTest
 
         var headingEntities = groups.AllEntities().Count(entity => entity.Element is ScheduleField);
         await Assert.That(headingEntities).IsEqualTo(SampleElements.ScheduleHeadings.Length);
+    }
+
+    [Test]
+    public async Task CreateEntities_ScheduleAndItsSheetInstance_MatchesScheduleAlone()
+    {
+        var scheduleInstance = GetScheduleSheetInstance();
+        var scheduleGroups = RetrieveAll((ViewSchedule)Document.GetElement(SampleElements.Schedule));
+
+        var groups = RetrieveAll((ViewSchedule)Document.GetElement(SampleElements.Schedule), scheduleInstance);
+
+        var scheduleNameEntities = groups.AllEntities()
+            .Count(entity => entity.TranslationDetails == TranslationDetails.ElementName && entity.ElementId == SampleElements.Schedule);
+        using (Assert.Multiple())
+        {
+            await Assert.That(groups.Count).IsEqualTo(1);
+            await Assert.That(groups[0].TranslationEntities.Count).IsEqualTo(scheduleGroups[0].TranslationEntities.Count);
+            await Assert.That(scheduleNameEntities).IsEqualTo(1);
+            await Assert.That(groups.FindDuplicates()).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task CreateEntities_SheetInstanceBeforeItsSchedule_ScheduleIsProcessedOnce()
+    {
+        var scheduleInstance = GetScheduleSheetInstance();
+
+        var groups = RetrieveAll(scheduleInstance, (ViewSchedule)Document.GetElement(SampleElements.Schedule));
+
+        var entities = groups.AllEntities();
+        var headingEntities = entities.Count(entity => entity.Element is ScheduleField);
+        var scheduleNameEntities = entities
+            .Count(entity => entity.TranslationDetails == TranslationDetails.ElementName && entity.ElementId == SampleElements.Schedule);
+        using (Assert.Multiple())
+        {
+            await Assert.That(headingEntities).IsEqualTo(SampleElements.ScheduleHeadings.Length);
+            await Assert.That(scheduleNameEntities).IsEqualTo(1);
+            await Assert.That(groups.FindDuplicates()).IsEmpty();
+        }
     }
 
     [Test]
