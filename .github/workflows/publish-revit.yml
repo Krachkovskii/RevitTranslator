@@ -55,7 +55,7 @@ jobs:
         shell: pwsh
         run: |
           $pkg = (Get-Item nupkg/*.nupkg).FullName
-          dotnet nuget push $pkg --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
+          dotnet nuget push $pkg --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
 
   publish-revit-core:
     name: Publish RevitTranslator.Revit.Core (${{ matrix.config }})
@@ -93,7 +93,7 @@ jobs:
           dotnet nuget add source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
           --name github
           --username ${{ github.actor }}
-          --password ${{ secrets.NUGET_TOKEN }}
+          --password ${{ secrets.GITHUB_TOKEN }}
           --store-password-in-clear-text
 
       - name: Pack ${{ matrix.config }}
@@ -108,4 +108,4 @@ jobs:
         shell: pwsh
         run: |
           $pkg = (Get-Item nupkg/*.nupkg).FullName
-          dotnet nuget push $pkg --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json --api-key ${{ secrets.NUGET_TOKEN }} --skip-duplicate
+          dotnet nuget push $pkg --source https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
