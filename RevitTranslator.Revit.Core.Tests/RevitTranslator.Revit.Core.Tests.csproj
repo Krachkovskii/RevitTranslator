@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <!-- TUnit needs newer transitive packages (e.g. System.Text.Json 10) than the add-in pins -->
+        <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+        <!-- Directory.Build.props disables this for add-in builds; the test host needs it to resolve dependencies -->
+        <GenerateDependencyFile>true</GenerateDependencyFile>
+        <Configurations>Debug R23;Debug R26;Debug R27;Release R23;Release R26;Release R27</Configurations>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="Nice3point.Revit.Injector.Attributes.RevitLanguageAttribute">
+            <_Parameter1>ENU</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nice3point.TUnit.Revit"/>
+        <PackageReference Include="Nice3point.Revit.Build.Tasks" PrivateAssets="all"/>
+        <PackageReference Include="Nice3point.Revit.Api.RevitAPI"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\RevitTranslator.Revit.Core\RevitTranslator.Revit.Core.csproj"/>
+    </ItemGroup>
+
+</Project>
