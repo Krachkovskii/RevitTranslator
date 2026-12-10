@@ -28,7 +28,6 @@ public sealed class MultiElementTests : SampleModelTest
     }
 
     [Test]
-    [Skip("TODO: known bug, #74 - GetUniqueTypes/GetUniqueFamilies deduplicate by object reference, so a type shared by two instances is processed twice")]
     public async Task CreateEntities_InstancesOfSameType_TypeAndFamilyAreProcessedOnce()
     {
         var instances = new Element[]
@@ -41,8 +40,71 @@ public sealed class MultiElementTests : SampleModelTest
 
         var typeNameEntities = groups[0].TranslationEntities
             .Count(entity => entity.TranslationDetails == TranslationDetails.ElementName && entity.ElementId == SampleElements.SharedType);
-        await Assert.That(typeNameEntities).IsEqualTo(1);
-        await Assert.That(groups.Count(group => group.Document.IsFamilyDocument)).IsEqualTo(1);
+        using (Assert.Multiple())
+        {
+            await Assert.That(typeNameEntities).IsEqualTo(1);
+            await Assert.That(groups.Count(group => group.Document.IsFamilyDocument)).IsEqualTo(1);
+            await Assert.That(groups.FindDuplicates()).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task CreateEntities_InstancesOfSameType_SecondInstanceAddsOnlyItsOwnEntities()
+    {
+        var singleGroups = RetrieveAll((FamilyInstance)Document.GetElement(SampleElements.SameTypeInstanceA));
+        var singleProjectCount = singleGroups[0].TranslationEntities.Count;
+        var singleFamilyCount = singleGroups[1].TranslationEntities.Count;
+
+        var bothGroups = RetrieveAll(
+            (FamilyInstance)Document.GetElement(SampleElements.SameTypeInstanceA),
+            (FamilyInstance)Document.GetElement(SampleElements.SameTypeInstanceB));
+
+        var instanceBCount = bothGroups[0].TranslationEntities
+            .Count(entity => entity.ParentElementId == SampleElements.SameTypeInstanceB);
+        using (Assert.Multiple())
+        {
+            await Assert.That(bothGroups.Count).IsEqualTo(2);
+            await Assert.That(bothGroups[0].TranslationEntities.Count).IsEqualTo(singleProjectCount + instanceBCount);
+            await Assert.That(bothGroups[1].Document.IsFamilyDocument).IsTrue();
+            await Assert.That(bothGroups[1].TranslationEntities.Count).IsEqualTo(singleFamilyCount);
+            await Assert.That(bothGroups.FindDuplicates()).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task CreateEntities_SameInstanceSelectedTwice_IsProcessedOnce()
+    {
+        var singleGroups = RetrieveAll((FamilyInstance)Document.GetElement(SampleElements.TaggedInstance));
+
+        var twiceGroups = RetrieveAll(
+            (FamilyInstance)Document.GetElement(SampleElements.TaggedInstance),
+            (FamilyInstance)Document.GetElement(SampleElements.TaggedInstance));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(twiceGroups.Count).IsEqualTo(singleGroups.Count);
+            await Assert.That(twiceGroups.Select(group => group.TranslationEntities.Count))
+                .IsEquivalentTo(singleGroups.Select(group => group.TranslationEntities.Count));
+            await Assert.That(twiceGroups.FindDuplicates()).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task CreateEntities_TagAndItsTaggedInstance_InstanceIsProcessedOnce()
+    {
+        var tagGroups = RetrieveAll((IndependentTag)Document.GetElement(SampleElements.Tag));
+
+        var groups = RetrieveAll(
+            (IndependentTag)Document.GetElement(SampleElements.Tag),
+            (FamilyInstance)Document.GetElement(SampleElements.TaggedInstance));
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(groups.Count).IsEqualTo(tagGroups.Count);
+            await Assert.That(groups.Select(group => group.TranslationEntities.Count))
+                .IsEquivalentTo(tagGroups.Select(group => group.TranslationEntities.Count));
+            await Assert.That(groups.FindDuplicates()).IsEmpty();
+        }
     }
 
     [Test]

@@ -22,7 +22,7 @@ public class MultiElementTextRetriever(IRevitContextProvider contextProvider) : 
         _unitGroups.Add(new DocumentTranslationEntityGroup(contextProvider.ActiveDocument));
 
         _taggedElements = elements.OfType<IndependentTag>().GetUniqueTaggedElements();
-        var instancesTypesFamilies = elements.ToHashSet();
+        var instancesTypesFamilies = elements.ToHashSet(ElementIdentityComparer.Instance);
         instancesTypesFamilies.UnionWith(_taggedElements);
 
         _elementTypes = instancesTypesFamilies.GetUniqueTypes();
