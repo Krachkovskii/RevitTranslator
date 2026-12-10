@@ -4,6 +4,7 @@ namespace RevitTranslator.Revit.Core.Utils;
 /// Compares elements by document and <see cref="ElementId"/>.
 /// <see cref="Document.GetElement(ElementId)"/> returns a new wrapper object on every call,
 /// and Revit elements compare by reference, so sets of elements need this comparer to stay unique.
+/// A <see cref="ScheduleSheetInstance"/> is equal to its <see cref="ViewSchedule"/>.
 /// </summary>
 public sealed class ElementIdentityComparer : IEqualityComparer<Element>
 {
@@ -26,6 +27,15 @@ public sealed class ElementIdentityComparer : IEqualityComparer<Element>
 
     /// <summary>
     /// Gets the id under which an element is considered unique within its document.
+    /// A schedule placed on a sheet is identified by its schedule, so that the schedule
+    /// is processed once, however many of its views or sheet instances are selected.
     /// </summary>
-    private static ElementId GetIdentityId(Element element) => element.Id;
+    private static ElementId GetIdentityId(Element element)
+    {
+        return element switch
+        {
+            ScheduleSheetInstance scheduleInstance => scheduleInstance.ScheduleId,
+            _ => element.Id
+        };
+    }
 }
