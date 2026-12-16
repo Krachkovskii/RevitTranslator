@@ -40,6 +40,12 @@ public sealed class TranslationEntity
     public ScheduleCellCoordinates? ScheduleCellCoordinates { get; set; }
 
     /// <summary>
+    /// Where the text is in the model, in plain values that can be saved and read back in a later job.
+    /// Set by every retriever.
+    /// </summary>
+    public TextAddress? Address { get; set; }
+
+    /// <summary>
     /// Translation of the original text.
     /// </summary>
     public string TranslatedText { get; set; } = string.Empty;

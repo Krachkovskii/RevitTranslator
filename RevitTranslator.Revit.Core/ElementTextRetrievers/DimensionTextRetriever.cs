@@ -22,27 +22,28 @@ public class DimensionTextRetriever : BaseElementTextRetriever
 
         if (_isSingleSegment)
         {
-            ProcessDimension(dim);
+            ProcessDimension(dim, null);
         }
         else
         {
-            foreach (var segment in _dimension.Segments.OfType<DimensionSegment>())
+            var segments = _dimension.Segments;
+            for (var segmentIndex = 0; segmentIndex < segments.Size; segmentIndex++)
             {
-                ProcessDimension(segment);
+                ProcessDimension(segments.get_Item(segmentIndex), segmentIndex);
             }
         }
     }
 
-    private void ProcessDimension(object dimensionObject)
+    private void ProcessDimension(object dimensionObject, int? segmentIndex)
     {
-        ProcessDimensionOverride(dimensionObject, TranslationDetails.DimensionAbove);
-        ProcessDimensionOverride(dimensionObject, TranslationDetails.DimensionBelow);
-        ProcessDimensionOverride(dimensionObject, TranslationDetails.DimensionPrefix);
-        ProcessDimensionOverride(dimensionObject, TranslationDetails.DimensionSuffix);
-        ProcessDimensionOverride(dimensionObject, TranslationDetails.DimensionOverride);
+        ProcessDimensionOverride(dimensionObject, segmentIndex, TranslationDetails.DimensionAbove);
+        ProcessDimensionOverride(dimensionObject, segmentIndex, TranslationDetails.DimensionBelow);
+        ProcessDimensionOverride(dimensionObject, segmentIndex, TranslationDetails.DimensionPrefix);
+        ProcessDimensionOverride(dimensionObject, segmentIndex, TranslationDetails.DimensionSuffix);
+        ProcessDimensionOverride(dimensionObject, segmentIndex, TranslationDetails.DimensionOverride);
     }
 
-    private void ProcessDimensionOverride(object dimensionObject, TranslationDetails details)
+    private void ProcessDimensionOverride(object dimensionObject, int? segmentIndex, TranslationDetails details)
     {
         var value = ExtractDimensionText(dimensionObject, details);
         if (!value.HasText()) return;
@@ -64,6 +65,7 @@ public class DimensionTextRetriever : BaseElementTextRetriever
         unit.Document = _dimension.Document;
         unit.OriginalText = value;
         unit.TranslationDetails = details;
+        unit.Address = TextAddressFactory.ForDimension(_dimension, segmentIndex, details, value);
 
         AddUnitToList(unit);
     }

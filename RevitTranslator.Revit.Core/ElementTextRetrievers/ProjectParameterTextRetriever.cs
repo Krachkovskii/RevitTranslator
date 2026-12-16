@@ -40,7 +40,8 @@ public class ProjectParameterTextRetriever : BaseElementTextRetriever
         {
             Element = _document,
             OriginalText = propertyText,
-            TranslationDetails = details
+            TranslationDetails = details,
+            Address = TextAddressFactory.ForProjectInformation(_document, details, propertyText),
         };
 
         AddUnitToList(unit);

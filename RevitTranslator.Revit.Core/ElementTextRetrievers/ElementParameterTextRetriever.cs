@@ -44,6 +44,7 @@ public class ElementParameterTextRetriever : BaseElementTextRetriever
             ParentElementId = param.Element.Id,
             Document = param.Element.Document,
             OriginalText = text,
+            Address = TextAddressFactory.ForParameter(param, text),
         };
 
         AddUnitToList(unit);

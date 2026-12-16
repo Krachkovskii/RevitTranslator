@@ -55,7 +55,8 @@ public class ElementTextRetriever : BaseElementTextRetriever
             ElementId = element.Id,
             Document = element.Document,
             OriginalText = name,
-            TranslationDetails = TranslationDetails.ElementName
+            TranslationDetails = TranslationDetails.ElementName,
+            Address = TextAddressFactory.ForElementName(element, name),
         };
 
         AddUnitToList(unit);

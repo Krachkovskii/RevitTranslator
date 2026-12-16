@@ -1,4 +1,5 @@
 using RevitTranslator.Revit.Core.Models;
+using RevitTranslator.Revit.Core.Utils;
 
 namespace RevitTranslator.Revit.Core.ElementTextRetrievers;
 
@@ -20,6 +21,7 @@ public class TextElementTextRetriever : BaseElementTextRetriever
             ElementId = textElement.Id,
             Document = textElement.Document,
             OriginalText = text,
+            Address = TextAddressFactory.ForTextElement(textElement, text),
         };
 
         AddUnitToList(unit);

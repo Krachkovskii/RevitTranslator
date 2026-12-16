@@ -10,11 +10,13 @@ public class FamilyTextRetriever : BaseElementTextRetriever
         typeof(TextElement)
     ];
 
+    private readonly Family _family;
     private readonly Document _familyDoc = null!;
     private readonly bool _isFamilyDocOpenedHere;
 
     public FamilyTextRetriever(Family family)
     {
+        _family = family;
         if (!family.IsEditable) return;
 
         // EditFamily returns the family document if it is already open, e.g. in the editor:
@@ -78,6 +80,8 @@ public class FamilyTextRetriever : BaseElementTextRetriever
                 {
                     foreach (var unit in noteRetriever.ElementTranslationUnits)
                     {
+                        // The text element's address is relative to the family document: reach it from the project.
+                        unit.Address = unit.Address?.InFamily(_family);
                         AddUnitToList(unit);
                     }
                 }

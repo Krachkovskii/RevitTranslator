@@ -41,6 +41,7 @@ public class ScheduleTextRetriever : BaseElementTextRetriever
                 Document = schedule.Document,
                 ElementId = schedule.Id,
                 OriginalText = headerText,
+                Address = TextAddressFactory.ForScheduleHeading(schedule, field, headerText),
             };
 
             AddUnitToList(unit);
