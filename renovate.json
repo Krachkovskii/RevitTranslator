@@ -2,10 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "timezone": "Europe/Budapest",
-  "schedule": ["* 3 * * 1"],
+  "schedule": ["* * * * 1,4"],
   "packageRules": [
     {
-      "description": "Group all non-major updates into a single weekly PR",
+      "description": "Group all non-major updates into a single PR",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "non-major dependencies"
     },
