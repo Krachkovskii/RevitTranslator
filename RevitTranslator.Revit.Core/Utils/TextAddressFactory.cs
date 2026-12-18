@@ -69,13 +69,4 @@ public static class TextAddressFactory
         Details = details,
         SourceText = sourceText,
     };
-
-    /// <summary>
-    /// The address of the same text, reached from the document the family is loaded into.
-    /// </summary>
-    public static TextAddress InFamily(this TextAddress address, Family family)
-    {
-        var step = new FamilyReference { FamilyUniqueId = family.UniqueId, FamilyName = family.Name };
-        return address with { FamilyPath = [step, ..address.FamilyPath] };
-    }
 }

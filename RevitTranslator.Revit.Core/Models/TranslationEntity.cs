@@ -41,7 +41,7 @@ public sealed class TranslationEntity
 
     /// <summary>
     /// Where the text is in the model, in plain values that can be saved and read back in a later job.
-    /// Set by every retriever.
+    /// Null for the text of a loaded family, which cannot be found again in a later job: see <see cref="TextAddress"/>.
     /// </summary>
     public TextAddress? Address { get; set; }
 

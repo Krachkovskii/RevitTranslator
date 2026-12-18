@@ -17,6 +17,8 @@ public class ProjectParameterTextRetriever : BaseElementTextRetriever
     protected override sealed void Process(object Object)
     {
         if (Object is not Document document) return;
+        // Family documents have no project information.
+        if (document.IsFamilyDocument) return;
 
         var projectInfo = document.ProjectInformation;
 

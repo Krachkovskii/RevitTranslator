@@ -9,6 +9,9 @@ namespace RevitTranslator.Revit.Core.Models;
 /// </summary>
 /// <remarks>
 /// Which of the optional fields are set depends on <see cref="Kind"/>; the others are null.
+/// An address is relative to the file it was made from, and does not say which file that is: see <see cref="DocumentFingerprint"/>.
+/// Text of a family loaded in another document has no address, because Revit gives the elements of such a family
+/// new UniqueIds every time it is opened. Open the family file itself to address its text.
 /// The fields and kind codes of a <see cref="SchemaVersion"/> never change meaning: a breaking change is a new version.
 /// </remarks>
 public sealed record TextAddress
@@ -19,13 +22,7 @@ public sealed record TextAddress
     public const int SchemaVersion = 1;
 
     /// <summary>
-    /// The document that holds the element: empty for the project itself, otherwise the families to go through
-    /// from the project down, the first loaded in the project, each next one loaded in the previous.
-    /// </summary>
-    public IReadOnlyList<FamilyReference> FamilyPath { get; init; } = [];
-
-    /// <summary>
-    /// UniqueId of the element that holds the text, in the document given by <see cref="FamilyPath"/>.
+    /// UniqueId of the element that holds the text, in the document the job was run on: a project or a family file.
     /// For a parameter, its owner; for a schedule heading, the schedule; for a dimension segment, the dimension.
     /// </summary>
     public string ElementUniqueId { get; init; } = string.Empty;
@@ -69,39 +66,4 @@ public sealed record TextAddress
     /// The text as it was when the address was made, so a later job can tell whether the model's text has changed since.
     /// </summary>
     public string SourceText { get; init; } = string.Empty;
-
-    public bool Equals(TextAddress? other)
-    {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
-
-        return FamilyPath.SequenceEqual(other.FamilyPath)
-               && ElementUniqueId == other.ElementUniqueId
-               && Kind == other.Kind
-               && BuiltInParameterId == other.BuiltInParameterId
-               && SharedParameterGuid == other.SharedParameterGuid
-               && ParameterName == other.ParameterName
-               && ScheduleFieldId == other.ScheduleFieldId
-               && DimensionSegmentIndex == other.DimensionSegmentIndex
-               && Details == other.Details
-               && SourceText == other.SourceText;
-    }
-
-    public override int GetHashCode()
-    {
-        unchecked
-        {
-            var hash = 17;
-            foreach (var family in FamilyPath)
-            {
-                hash = hash * 31 + family.GetHashCode();
-            }
-
-            hash = hash * 31 + ElementUniqueId.GetHashCode();
-            hash = hash * 31 + (int)Kind;
-            hash = hash * 31 + (int)Details;
-            hash = hash * 31 + SourceText.GetHashCode();
-            return hash;
-        }
-    }
 }

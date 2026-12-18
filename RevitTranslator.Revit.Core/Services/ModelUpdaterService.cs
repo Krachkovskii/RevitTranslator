@@ -18,6 +18,8 @@ public class ModelUpdaterService(ITranslationProgressMonitor progressMonitor, IR
             var isUpdated = UpdateDocument(group);
             // A family document that was rolled back is not loaded into the project, but it is still closed below.
             if (!isUpdated || !group.IsFamilyDocument) continue;
+            // The family file itself is being translated: there is no project to load it into.
+            if (group.Document.Equals(contextProvider.ActiveDocument)) continue;
 
             group.Document.LoadFamilyToActiveDocument(contextProvider.ActiveDocument);
         }

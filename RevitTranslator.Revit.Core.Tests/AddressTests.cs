@@ -4,7 +4,6 @@ using RevitTranslator.Revit.Core.Enums;
 using RevitTranslator.Revit.Core.Models;
 using RevitTranslator.Revit.Core.Tests.Infrastructure;
 using RevitTranslator.Revit.Core.Utils;
-using CoreParameterUtils = RevitTranslator.Revit.Core.Utils.ParameterUtils;
 
 namespace RevitTranslator.Revit.Core.Tests;
 
@@ -15,6 +14,7 @@ public sealed class AddressTests : SampleModelTest
 {
     private const int SeededSegmentIndex = 1;
     private const string SeededText = "Seeded address text";
+    private const string SeededParameterName = "Seeded address parameter";
 
     [Test]
     public async Task TextKind_ValuesNeverChange()
@@ -54,7 +54,7 @@ public sealed class AddressTests : SampleModelTest
     [Test]
     public async Task Address_HoldsNoRevitTypes()
     {
-        var revitTypes = new[] { typeof(TextAddress), typeof(FamilyReference) }
+        var revitTypes = new[] { typeof(TextAddress), typeof(DocumentFingerprint) }
             .SelectMany(type => type.GetProperties())
             .SelectMany(property => FlattenType(property.PropertyType))
             .Where(type => type.Assembly == typeof(Element).Assembly)
@@ -118,28 +118,26 @@ public sealed class AddressTests : SampleModelTest
     [Test]
     public async Task SharedParameter_RoundTrips()
     {
-        var parameter = FindUsableParameter(shared: true);
-        Skip.When(parameter is null, "The sample model has no shared text parameter with a value.");
+        var parameter = AddSharedParameter();
 
-        var entity = RetrieveParameter(parameter!);
+        var entity = RetrieveParameter(parameter);
 
         var address = await AssertRoundTrips(entity);
         await Assert.That(address.Kind).IsEqualTo(TextKind.SharedParameter);
-        await Assert.That(address.SharedParameterGuid).IsEqualTo(parameter!.GUID);
+        await Assert.That(address.SharedParameterGuid).IsEqualTo(parameter.GUID);
         await Assert.That(address.ElementUniqueId).IsEqualTo(parameter.Element.UniqueId);
     }
 
     [Test]
     public async Task NamedParameter_RoundTrips()
     {
-        var parameter = FindUsableParameter(shared: false);
-        Skip.When(parameter is null, "The sample model has no project text parameter with a value.");
+        var parameter = AddFamilyParameter();
 
-        var entity = RetrieveParameter(parameter!);
+        var entity = RetrieveParameter(parameter);
 
         var address = await AssertRoundTrips(entity);
         await Assert.That(address.Kind).IsEqualTo(TextKind.NamedParameter);
-        await Assert.That(address.ParameterName).IsEqualTo(parameter!.Definition.Name);
+        await Assert.That(address.ParameterName).IsEqualTo(SeededParameterName);
         await Assert.That(address.ElementUniqueId).IsEqualTo(parameter.Element.UniqueId);
     }
 
@@ -153,7 +151,6 @@ public sealed class AddressTests : SampleModelTest
         var address = await AssertRoundTrips(entity);
         await Assert.That(address.Kind).IsEqualTo(TextKind.TextElement);
         await Assert.That(address.ElementUniqueId).IsEqualTo(note.UniqueId);
-        await Assert.That(address.FamilyPath).IsEmpty();
     }
 
     [Test]
@@ -221,26 +218,18 @@ public sealed class AddressTests : SampleModelTest
     }
 
     [Test]
-    public async Task FamilyText_RoundTripsWithFamilyPath()
+    public async Task LoadedFamilyText_HasNoAddress()
     {
         var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
 
         var group = new FamilyTextRetriever(family).EntityGroup!;
 
         await Assert.That(group.TranslationEntities.Count).IsEqualTo(SampleElements.TaggedFamilyTextCount);
-        foreach (var entity in group.TranslationEntities)
-        {
-            var address = await AssertRoundTrips(entity);
-            await Assert.That(address.Kind).IsEqualTo(TextKind.TextElement);
-            await Assert.That(address.ElementUniqueId).IsEqualTo(((TextElement)entity.Element).UniqueId);
-            await Assert.That(address.FamilyPath).IsEquivalentTo([
-                new FamilyReference { FamilyUniqueId = family.UniqueId, FamilyName = family.Name },
-            ]);
-        }
+        await Assert.That(group.TranslationEntities.All(entity => entity.Address is null)).IsTrue();
     }
 
     [Test]
-    public async Task MixedSelection_EveryEntityHasAnAddressThatRoundTrips()
+    public async Task MixedSelection_EveryProjectEntityHasAnAddressThatRoundTrips()
     {
         var dimension = (Dimension)Document.GetElement(SampleElements.SingleSegmentDimension);
         Modify(() => dimension.Prefix = SeededText);
@@ -250,7 +239,7 @@ public sealed class AddressTests : SampleModelTest
             Document.GetElement(SampleElements.Schedule),
             dimension);
 
-        var entities = groups.AllEntities();
+        var entities = groups.Where(group => !group.IsFamilyDocument).AllEntities();
 
         await Assert.That(entities).IsNotEmpty();
         foreach (var entity in entities)
@@ -262,40 +251,6 @@ public sealed class AddressTests : SampleModelTest
 
         // No two entities may share an address: the resolver could not tell them apart.
         await Assert.That(entities.Select(entity => entity.Address).Distinct().Count()).IsEqualTo(entities.Count);
-    }
-
-    /// <summary>
-    /// Checks, rather than assumes, that the text of a family keeps its address once the family
-    /// was edited through EditFamily and loaded back into the project.
-    /// </summary>
-    [Test]
-    public async Task FamilyReload_TextElementsKeepTheirUniqueIds()
-    {
-        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
-        var group = new FamilyTextRetriever(family).EntityGroup!;
-        var uniqueIdsBefore = group.TranslationEntities.Select(entity => entity.Address!.ElementUniqueId).ToList();
-        FakeTranslation.TranslateAll([group]);
-
-        UpdateModel(group);
-
-        var reloadedGroup = new FamilyTextRetriever(GetReloadedTaggedFamily()).EntityGroup!;
-        var uniqueIdsAfter = reloadedGroup.TranslationEntities.Select(entity => entity.Address!.ElementUniqueId);
-        await Assert.That(uniqueIdsAfter).IsEquivalentTo(uniqueIdsBefore);
-    }
-
-    [Test]
-    public async Task FamilyReload_FamilyKeepsItsReference()
-    {
-        var family = (Family)Document.GetElement(SampleElements.TaggedFamily);
-        var group = new FamilyTextRetriever(family).EntityGroup!;
-        var referenceBefore = group.TranslationEntities[0].Address!.FamilyPath.Single();
-        FakeTranslation.TranslateAll([group]);
-
-        UpdateModel(group);
-
-        var reloadedFamily = GetReloadedTaggedFamily();
-        await Assert.That(reloadedFamily.Name).IsEqualTo(referenceBefore.FamilyName);
-        await Assert.That(reloadedFamily.UniqueId).IsEqualTo(referenceBefore.FamilyUniqueId);
     }
 
     /// <summary>
@@ -314,14 +269,6 @@ public sealed class AddressTests : SampleModelTest
         return address;
     }
 
-    /// <summary>
-    /// Reloading replaces the family element, so reach it again through its placed instance.
-    /// </summary>
-    private Family GetReloadedTaggedFamily()
-    {
-        return ((FamilyInstance)Document.GetElement(SampleElements.TaggedInstance)).Symbol.Family;
-    }
-
     private TranslationEntity RetrieveParameter(Parameter parameter)
     {
         return new ElementParameterTextRetriever(parameter.Element).ElementTranslationUnits
@@ -329,26 +276,55 @@ public sealed class AddressTests : SampleModelTest
     }
 
     /// <summary>
-    /// Finds a translatable text parameter that is shared, or that is neither shared nor built-in.
+    /// Binds a new shared text parameter to the category of the sample instance and gives it a value.
     /// </summary>
-    private Parameter? FindUsableParameter(bool shared)
+    private Parameter AddSharedParameter()
     {
-        var elements = new FilteredElementCollector(Document).WhereElementIsNotElementType()
-            .Concat(new FilteredElementCollector(Document).WhereElementIsElementType());
+        var instance = Document.GetElement(SampleElements.TaggedInstance);
+        var previousFile = Application.SharedParametersFilename;
+        var definitionFile = Path.GetTempFileName();
 
-        foreach (var element in elements)
+        try
         {
-            foreach (Parameter parameter in element.Parameters)
-            {
-                if (!CoreParameterUtils.CanUseParameter(parameter) || !parameter.GetText().HasText()) continue;
-                if (parameter.IsShared != shared) continue;
-                if (!shared && parameter.Definition is InternalDefinition { BuiltInParameter: not BuiltInParameter.INVALID }) continue;
+            Application.SharedParametersFilename = definitionFile;
+            var group = Application.OpenSharedParameterFile().Groups.Create("RevitTranslatorTests");
+            var definition = (ExternalDefinition)group.Definitions.Create(
+                new ExternalDefinitionCreationOptions(SeededParameterName, SpecTypeId.String.Text));
+            var categories = new CategorySet();
+            categories.Insert(instance.Category);
 
-                return parameter;
-            }
+            Modify(() => Document.ParameterBindings.Insert(definition, new InstanceBinding(categories)));
+            var parameter = instance.get_Parameter(definition.GUID);
+            Modify(() => parameter.Set(SeededText));
+            return parameter;
+        }
+        finally
+        {
+            Application.SharedParametersFilename = previousFile;
+            File.Delete(definitionFile);
+        }
+    }
+
+    /// <summary>
+    /// Adds a text parameter, neither shared nor built-in, to the sample family and gives it a value on the type.
+    /// </summary>
+    private Parameter AddFamilyParameter()
+    {
+        var familyDocument = Document.EditFamily((Family)Document.GetElement(SampleElements.TaggedFamily));
+        using (var transaction = new Transaction(familyDocument, "Add test parameter"))
+        {
+            transaction.Start();
+            familyDocument.FamilyManager.AddParameter(SeededParameterName, GroupTypeId.Text, SpecTypeId.String.Text, false);
+            transaction.Commit();
         }
 
-        return null;
+        familyDocument.LoadFamily(Document, new FamilyLoadOptions());
+
+        // Reloading replaces the family element, so reach its type through the placed instance.
+        var symbol = ((FamilyInstance)Document.GetElement(SampleElements.TaggedInstance)).Symbol;
+        var parameter = symbol.LookupParameter(SeededParameterName);
+        Modify(() => parameter.Set(SeededText));
+        return parameter;
     }
 
     private static IEnumerable<Type> FlattenType(Type type)
